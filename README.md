@@ -3,8 +3,6 @@
 
 
 
-
-
 ## Message formats and reliable delivery (Laila)
 
 - All messages are Python dictionaries with the same field names (see PROTOCOL.md).
