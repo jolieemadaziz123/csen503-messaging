@@ -34,3 +34,52 @@ Server core and database (Hala)
 * Disconnects: if a phone leaves or sends bad data, the error is caught and a finally block removes only that phone from clients and broadcasts the new USERS list. Other phones keep chatting. A check makes sure a quick reconnect is not removed by the old connection's cleanup.
 * Why SQLite: it is one file, needs no installation, and the data survives a server restart.
 * Testing: with two clients (one json, one custom) we checked that both connect and see each other, a private message reaches only the receiver in the receiver's format, a phone that reconnects with SYNC receives what it
+
+## Chat screen 
+-->(Jolie)
+
+files: everything in the `client/` folder
+
+this is the page every phone opens - basically everything you see and tap.
+you log in with your name, see who's online, open a chat with someone
+(or a group), and messages show up straight away, no refresh.
+it runs in the phone's browser, so it's html, css and javascript.
+for the two message formats i use laila's `protocol.js`.
+
+### the screens
+- there are 3 screens: login, contacts and chat
+- login shows first. press join -> contacts. tap a name -> chat
+- only one screen shows at a time, the others are just hidden
+
+### what each file does
+- **index.html** - the 3 screens and the buttons
+- **style.css** - how it looks. my messages on the right (blue),
+  theirs on the left (white). green dot = online, grey = offline
+- **state.js** - everything the phone needs to remember
+  (my name, the chats, who's online...). all my other files use it
+- **storage.js** - saves the chats on the phone so a refresh doesn't lose them
+- **contacts.js** - switches between screens and draws the people list
+  (with the unread number next to each name)
+- **connection.js** - connects to the laptop with a websocket,
+  sends the messages, and if the wifi drops it tries again every 2 seconds
+- **chat.js** - opens a chat, draws the bubbles, and the send button
+- **receive.js** - decides what to do with anything that arrives
+- **settings.js** - the json / bars switch, encrypt on/off
+  (with youanna's encrypt + decrypt), and making a group
+
+### making sure nothing gets lost or shows twice
+- every message i get, i send back an ACK ("got it") - even if it's a copy,
+  because a copy means my last ACK didn't reach the server
+- every message has its own id, so if the same one comes again it's ignored
+- if i send something while i'm offline, it waits in an outbox
+  and goes as soon as i'm back
+- when i reconnect, the phone tells the server the last message number it saw
+  (SYNC), and the server sends me everything i missed
+
+### how i tested it
+1. ran the server on my laptop
+2. opened `localhost:3000` in chrome and joined as jolie
+3. opened a private window (ctrl + shift + n) and joined as laila
+4. sent messages both ways - each person gets their own chat
+5. closed laila's window, sent her 2 messages, opened it again -
+   both messages came by themselves
