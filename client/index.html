@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<!-- ============================================================
+     index.html (Jolie) - the chat screen the phones see.
+     how it works:
+  - login screen shows first
+  - contacts screen is hidden until you press join, then it shows
+  - chat screen stays hidden until you tap someone's name
+  so only one screen is on at a time, the rest are hidden
+  -->     
+<html lang="en">
+
+<head>
+  <!-- Lets the page show any letters (Arabic, emojis...) -->
+  <meta charset="UTF-8">
+  <!-- Makes the page fit a phone screen instead of looking tiny -->
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- The name shown on the browser tab -->
+  <title>CSEN 503 Chat</title>
+  <!-- the css file -->
+  <link rel="stylesheet" href="/client/style.css">
+</head>
+
+<body>
+
+  <!-- login screen -->
+  <section id="login" class="screen">
+    <h1>CSEN 503 Chat</h1>
+    <!-- name box -->
+    <input id="nameBox" placeholder="Your name">
+    <!-- Choose which msg format  -->
+    <select id="formatPick">
+      <option value="json">Format 1: JSON</option>
+      <option value="custom">Format 2: bars |</option>
+    </select>
+    <!-- Pressing Join runs the function login() (in connection.js) -->
+    <button onclick="login()">Join</button>
+  </section>
+
+  <!-- contacts screen -->
+  <section id="contacts" class="screen hidden">
+    <!-- Top bar: connection dot (green/grey) + my name -->
+    <header>
+      <span id="statusDot" class="dot off"></span>
+      <b id="meLabel"></b>
+    </header>
+
+    <!-- switches:format + encryption -->
+    <div class="settings">
+      <!-- Changing the format runs switchFormat() (in settings.js) -->
+      <select id="formatSwitch" onchange="switchFormat(this.value)">
+        <option value="json">JSON</option>
+        <option value="custom">Bars |</option>
+      </select>
+      <!-- Ticking the box turns encryption on (encryptOn = true) -->
+      <label><input type="checkbox" onchange="encryptOn = this.checked"> Encrypt</label>
+    </div>
+
+    <!-- people list ,filled from js -->
+    <ul id="contactList"></ul>
+
+    <!-- group creation -->
+    <div class="newGroup">
+      <input id="groupName" placeholder="#group name">
+      <input id="groupMembers" placeholder="members: Hala, Laila">
+      <button onclick="createGroup()">Create group</button>
+    </div>
+  </section>
+
+  <!--chat screen -->
+  <section id="chat" class="screen hidden">
+    <!-- back to contacts -->
+    <header>
+      <button class="back" onclick="showContacts()">&larr;</button>
+      <b id="chatTitle"></b>
+    </header>
+
+    <!-- The chat bubbles appear here (filled by chat.js) -->
+    <div id="messages"></div>
+
+    <!-- Bottom bar: type a message, press Enter or Send -->
+    <footer>
+      <input id="textBox" placeholder="Message" onkeydown="if (event.key === 'Enter') sendMessage()">
+      <button onclick="sendMessage()">Send</button>
+    </footer>
+  </section>
+
+  <!-- ===== Load the JavaScript files. ORDER MATTERS. ===== -->
+  <!-- 1. Laila's message formats (all my files use Protocol) -->
+  <script src="/protocol.js"></script>
+  <!-- 2. Youanna's encryption (encrypt / decrypt) -->
+  <script src="/client/crypto.js"></script>
+  <!-- 3. My files: state first, because the others use its variables -->
+  <script src="/client/state.js"></script>
+  <script src="/client/storage.js"></script>
+  <script src="/client/connection.js"></script>
+  <script src="/client/receive.js"></script>
+  <script src="/client/contacts.js"></script>
+  <script src="/client/chat.js"></script>
+  <script src="/client/settings.js"></script>
+</body>
+</html>
