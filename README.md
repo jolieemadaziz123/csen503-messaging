@@ -35,8 +35,8 @@ Server core and database (Hala)
 * Why SQLite: it is one file, needs no installation, and the data survives a server restart.
 * Testing: with two clients (one json, one custom) we checked that both connect and see each other, a private message reaches only the receiver in the receiver's format, a phone that reconnects with SYNC receives what it
 
-## Chat screen 
--->(Jolie)
+## Chat screen (jolie)
+
 
 files: everything in the `client/` folder
 
