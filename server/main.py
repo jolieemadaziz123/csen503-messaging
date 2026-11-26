@@ -1,32 +1,41 @@
 import os
 from fastapi import FastAPI, WebSocket
 from fastapi.responses import FileResponse, PlainTextResponse
-import json
+from fastapi.staticfiles import StaticFiles
+from protocol import encode, decode      # Laila's formats: "json" or "custom"
 from server import storage
+
+# Project folder (one level above server/), so files are found from any start folder
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+CLIENT_DIR = os.path.join(ROOT, "client")
+PROTOCOL_JS = os.path.join(ROOT, "protocol", "protocol.js")
 
 app = FastAPI()
 storage.init_db()
-clients = {}   # name -> websocket, only for people who are online right now
-
-# --- Laila's formats plug in here later; for now JSON only ---
-def decode(text, fmt):
-    return json.loads(text)
-
-def encode(msg, fmt):
-    return json.dumps(msg)
-# --------------------------------------------------------------
+clients = {}   # name -> (websocket, format), only people online right now
 
 @app.get("/")
 def index():
     # Serve Jolie's page if it exists, otherwise just show the server is alive
-    if os.path.exists("client/index.html"):
-        return FileResponse("client/index.html")
+    page = os.path.join(CLIENT_DIR, "index.html")
+    if os.path.exists(page):
+        return FileResponse(page)
     return PlainTextResponse("Server is running")
 
-async def send_to(name, msg, fmt="json"):
-    """Send msg to one online person. If sending fails, treat her as gone."""
-    ws = clients.get(name)
-    if ws:
+@app.get("/protocol.js")
+def protocol_js():
+    # Laila's formats for the phone page (index.html loads <script src="/protocol.js">)
+    return FileResponse(PROTOCOL_JS, media_type="text/javascript")
+
+# Everything else the page loads: /client/style.css, /client/state.js, ...
+if os.path.isdir(CLIENT_DIR):
+    app.mount("/client", StaticFiles(directory=CLIENT_DIR), name="client")
+
+async def send_to(name, msg):
+    """Send msg to one online person, written in HER format."""
+    entry = clients.get(name)
+    if entry:
+        ws, fmt = entry
         try:
             await ws.send_text(encode(msg, fmt))
         except Exception:
@@ -40,24 +49,25 @@ async def broadcast_users():
 @app.websocket("/ws")
 async def ws_endpoint(ws: WebSocket, name: str, format: str = "json"):
     await ws.accept()
-    clients[name] = ws
+    clients[name] = (ws, format)
     await broadcast_users()
     try:
         while True:
-            msg = decode(await ws.receive_text(), format)
+            msg = decode(await ws.receive_text(), format)   # decode in the SENDER's format
 
             if msg["type"] == "MSG":
                 msg["seq"] = storage.save_message(msg["id"], msg["from"], msg["to"], msg["text"])
-                await send_to(msg["to"], msg, format)      # only the right person
+                await send_to(msg["to"], msg)       # encoded in the RECEIVER's format
 
             elif msg["type"] == "SYNC":
                 for old in storage.messages_after(name, msg["last_seq"]):
-                    await send_to(name, old, format)       # catch-up
+                    await send_to(name, old)        # catch-up in her format
 
             # ACK needs no server action for now
     except Exception as e:
         print(f"{name} disconnected: {e}")   # phone left or sent junk: don't crash
     finally:
-        if clients.get(name) is ws:          # only remove HER connection
+        entry = clients.get(name)
+        if entry and entry[0] is ws:         # only remove HER connection
             clients.pop(name, None)
         await broadcast_users()
