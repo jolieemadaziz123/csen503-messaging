@@ -1,0 +1,22 @@
+{
+  "server": "127.0.0.1:3000",
+  "format": "json",
+  "messages_sent": 50,
+  "messages_lost": 0,
+  "one_way": {
+    "count": 50,
+    "average_ms": 0.15,
+    "median_ms": 0.12,
+    "min_ms": 0.12,
+    "max_ms": 0.85,
+    "p95_ms": 0.19
+  },
+  "round_trip": {
+    "count": 50,
+    "average_ms": 0.27,
+    "median_ms": 0.25,
+    "min_ms": 0.24,
+    "max_ms": 1.12,
+    "p95_ms": 0.35
+  }
+}

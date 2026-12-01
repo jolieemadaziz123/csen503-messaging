@@ -1,0 +1,135 @@
+<!doctype html>
+<!--
+  benchmark.html  -  Measurement #3: encrypted vs not encrypted
+                     (also gives measurement #1, latency, from a real phone)
+  Author: Youanna
+
+  Open on a PHONE:  http://LAPTOP-IP:3000/benchmark   (stats.py serves this page)
+  Press "Run". The page opens two fake phones (BenchA, BenchB) and sends
+  N messages A -> B, once with plain text and once encrypted with OUR
+  crypto.js. Both fake phones are in this one page, so they share a clock.
+
+  What is timed for each message:
+     encrypt (on A)  ->  travel A -> laptop -> B  ->  decrypt (on B)
+  so the encrypted time includes the real cost of encryption.
+  It also shows the message size, because AES + base64 makes the text longer.
+-->
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Benchmark: encrypted vs plain</title>
+<script src="/bench/crypto-js.js"></script>
+<script src="/bench/crypto.js"></script>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 16px; }
+  table { border-collapse: collapse; margin-top: 12px; width: 100%; }
+  td, th { border: 1px solid #ccc; padding: 6px; text-align: right; }
+  th:first-child, td:first-child { text-align: left; }
+  button { font-size: 18px; padding: 8px 20px; }
+  #log { color: #555; margin-top: 8px; }
+</style>
+</head>
+<body>
+<h2>Encrypted vs not encrypted</h2>
+Messages per run: <input id="count" type="number" value="100" style="width:70px">
+<button id="run">Run</button>
+<div id="log"></div>
+<table id="out"></table>
+<pre id="json" style="font-size:11px;white-space:pre-wrap"></pre>
+
+<script>
+"use strict";
+const SAMPLE = "Hello team! This is a normal-length chat message for testing.";
+const log = (t) => (document.getElementById("log").textContent = t);
+
+// open a websocket and wait until it is connected
+function connect(name) {
+  return new Promise((resolve, reject) => {
+    const ws = new WebSocket(`ws://${location.host}/ws?name=${name}&format=json`);
+    ws.onopen = () => resolve(ws);
+    ws.onerror = () => reject(new Error("could not connect " + name));
+  });
+}
+
+// wait for B to receive the MSG with this id (ignore USERS etc.)
+function waitFor(ws, id, timeoutMs) {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => { ws.onmessage = null; reject(new Error("timeout")); }, timeoutMs);
+    ws.onmessage = (e) => {
+      const m = JSON.parse(e.data);
+      if (m.type === "MSG" && m.id === id) { clearTimeout(timer); ws.onmessage = null; resolve(m); }
+    };
+  });
+}
+
+function stats(arr) {
+  const s = [...arr].sort((a, b) => a - b);
+  const avg = s.reduce((x, y) => x + y, 0) / s.length;
+  return { average_ms: +avg.toFixed(2), median_ms: +s[Math.floor(s.length / 2)].toFixed(2),
+           min_ms: +s[0].toFixed(2), max_ms: +s[s.length - 1].toFixed(2) };
+}
+
+// one run: plain (encrypted=false) or encrypted (true)
+async function runMode(a, b, aName, bName, count, encrypted) {
+  ChatCrypto.setEnabled(encrypted);
+  const times = [], sizes = [];
+  let lost = 0;
+  for (let i = 0; i < count; i++) {
+    const id = Math.random().toString(36).slice(2, 10);
+    const t0 = performance.now();
+    const text = ChatCrypto.encrypt(SAMPLE + " #" + i);        // does nothing when off
+    const raw = JSON.stringify({ type: "MSG", id, from: aName, to: bName, seq: 0, text });
+    const arrived = waitFor(b, id, 5000);
+    a.send(raw);
+    try {
+      const m = await arrived;
+      const shown = ChatCrypto.decrypt(m.text);                  // B decrypts
+      if (!shown.startsWith(SAMPLE)) throw new Error("wrong text after decrypt!");
+      times.push(performance.now() - t0);
+      sizes.push(new TextEncoder().encode(raw).length);
+      b.send(JSON.stringify({ type: "ACK", id, from: bName }));  // be a polite phone
+    } catch (e) { lost++; }
+  }
+  return { mode: encrypted ? "encrypted" : "plain", lost, avg_size_bytes: Math.round(sizes.reduce((x, y) => x + y, 0) / sizes.length), ...stats(times) };
+}
+
+// pure crypto cost, no network: encrypt + decrypt 1000 times
+function cryptoOnly(n) {
+  ChatCrypto.setEnabled(true);
+  const t0 = performance.now();
+  for (let i = 0; i < n; i++) ChatCrypto.decrypt(ChatCrypto.encrypt(SAMPLE));
+  return (performance.now() - t0) / n;
+}
+
+document.getElementById("run").onclick = async () => {
+  const count = +document.getElementById("count").value || 100;
+  const tag = Math.random().toString(36).slice(2, 6);
+  const aName = "BenchA_" + tag, bName = "BenchB_" + tag;
+  try {
+    log("connecting...");
+    const a = await connect(aName), b = await connect(bName);
+    await new Promise((r) => setTimeout(r, 500));
+    log("plain run..."); const plain = await runMode(a, b, aName, bName, count, false);
+    log("encrypted run..."); const enc = await runMode(a, b, aName, bName, count, true);
+    const perMsg = cryptoOnly(1000);
+    a.close(); b.close();
+    ChatCrypto.setEnabled(true);
+
+    const rows = [["", "plain", "encrypted"],
+      ["average latency (ms)", plain.average_ms, enc.average_ms],
+      ["median (ms)", plain.median_ms, enc.median_ms],
+      ["min / max (ms)", plain.min_ms + " / " + plain.max_ms, enc.min_ms + " / " + enc.max_ms],
+      ["message size (bytes)", plain.avg_size_bytes, enc.avg_size_bytes],
+      ["lost", plain.lost, enc.lost]];
+    document.getElementById("out").innerHTML = rows.map((r, i) =>
+      "<tr>" + r.map((c) => (i ? "<td>" : "<th>") + c + (i ? "</td>" : "</th>")).join("") + "</tr>").join("");
+    const result = { device: navigator.userAgent, messages_per_run: count, plain, encrypted: enc,
+                     encrypt_plus_decrypt_only_ms: +perMsg.toFixed(3) };
+    document.getElementById("json").textContent = JSON.stringify(result, null, 2);
+    log(`done. encrypt+decrypt alone costs ${perMsg.toFixed(3)} ms per message on this device.`);
+  } catch (e) { log("error: " + e.message); }
+};
+</script>
+</body>
+</html>

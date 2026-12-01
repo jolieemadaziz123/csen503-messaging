@@ -1,0 +1,37 @@
+<!doctype html>
+<!--
+  crypto_test.html  -  Checks client/crypto.js works
+  Author: Youanna
+  Open this file directly in Chrome on the laptop (double-click it).
+  No server needed. Every line should say PASS.
+-->
+<html><head><meta charset="utf-8"><title>crypto.js test</title>
+<script src="../client/lib/crypto-js.js"></script>
+<script src="../client/crypto.js"></script>
+</head>
+<body style="font-family:monospace">
+<h3>crypto.js test</h3>
+<div id="out"></div>
+<script>
+const out = document.getElementById("out");
+function check(name, ok, extra = "") {
+  out.innerHTML += (ok ? "PASS " : "<b style='color:red'>FAIL</b> ") + name + " " + extra + "<br>";
+}
+
+ChatCrypto.setEnabled(true);
+const word = "hello";
+const scrambled = ChatCrypto.encrypt(word);
+check("encrypt changes the text", scrambled !== word, "→ " + scrambled);
+check("decrypt gives it back", ChatCrypto.decrypt(scrambled) === word);
+check("same word twice gives different ciphertext (random salt)", ChatCrypto.encrypt(word) !== scrambled);
+check("Arabic + emoji survive", ChatCrypto.decrypt(ChatCrypto.encrypt("مرحبا 👋")) === "مرحبا 👋");
+check("a '|' inside the text survives", ChatCrypto.decrypt(ChatCrypto.encrypt("a|b|c")) === "a|b|c");
+check("ciphertext has no '|' or ';' (safe for Format 2)", !/[|;]/.test(scrambled));
+check("plain text passes through decrypt untouched", ChatCrypto.decrypt("just text") === "just text");
+check("damaged ciphertext doesn't crash", ChatCrypto.decrypt("ENC:garbage") === "[could not decrypt]");
+ChatCrypto.setEnabled(false);
+check("switch OFF: encrypt does nothing", ChatCrypto.encrypt(word) === word);
+ChatCrypto.setEnabled(true);
+out.innerHTML += "<br>done";
+</script>
+</body></html>
