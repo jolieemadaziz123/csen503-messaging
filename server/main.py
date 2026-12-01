@@ -57,11 +57,27 @@ async def ws_endpoint(ws: WebSocket, name: str, format: str = "json"):
 
             if msg["type"] == "MSG":
                 msg["seq"] = storage.save_message(msg["id"], msg["from"], msg["to"], msg["text"])
-                await send_to(msg["to"], msg)       # encoded in the RECEIVER's format
+                if msg["to"].startswith("#"):       # group message: every member except the sender
+                    for member in storage.group_members(msg["to"]):
+                        if member != msg["from"]:
+                            await send_to(member, msg)
+                else:
+                    await send_to(msg["to"], msg)   # encoded in the RECEIVER's format
+
+            elif msg["type"] == "GROUP":
+                members = list(dict.fromkeys(msg["members"] + [msg["from"]]))   # creator is in it too
+                storage.save_group(msg["name"], members)
+                msg["members"] = members
+                for member in members:
+                    if member != msg["from"]:
+                        await send_to(member, msg)  # the group shows up in their contact list
 
             elif msg["type"] == "SYNC":
+                for group in storage.groups_of(name):   # groups made while she was offline
+                    await send_to(name, {"type": "GROUP", "from": name, "name": group,
+                                         "members": storage.group_members(group)})
                 for old in storage.messages_after(name, msg["last_seq"]):
-                    await send_to(name, old)        # catch-up in her format
+                    await send_to(name, old)        # catch-up in her format (groups included)
 
             # ACK needs no server action for now
     except Exception as e:
