@@ -18,9 +18,6 @@ A WhatsApp-style chat: one laptop is the server, each team member's phone opens 
 - `tests/` – tests and measurements
 
 
-
-
-
 ## Message formats and reliable delivery (Laila)
 
 - All messages are Python dictionaries with the same field names (see PROTOCOL.md).
