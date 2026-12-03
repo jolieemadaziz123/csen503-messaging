@@ -62,6 +62,9 @@ async def ws_endpoint(ws: WebSocket, name: str, format: str = "json"):
             if msg["type"] == "MSG":
                 stats.on_message(text)                   # count it (and its size in bytes)
                 msg["seq"] = storage.save_message(msg["id"], msg["from"], msg["to"], msg["text"])
+                # Server log: shows exactly what the laptop sees. With encryption on,
+                # the text here is scrambled (ENC:...) - proof the server can't read it.
+                print(f"[MSG #{msg['seq']}] {msg['from']} -> {msg['to']}: {msg['text']}", flush=True)
                 for person in groups.recipients(msg["from"], msg["to"]):
                     await send_to(person, msg)       # 1 person, or every group member except the sender
 
