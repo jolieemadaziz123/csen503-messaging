@@ -79,7 +79,10 @@
 
     <!-- Bottom bar: type a message, press Enter or Send -->
     <footer>
-      <input id="textBox" placeholder="Message" onkeydown="if (event.key === 'Enter') sendMessage()">
+      <!-- textarea = a box that can hold several lines. enter sends, shift+enter = new line -->
+      <textarea id="textBox" rows="1" placeholder="Message"
+        onkeydown="if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); sendMessage(); }"></textarea>
+
       <button onclick="sendMessage()">Send</button>
     </footer>
   </section>
@@ -89,6 +92,8 @@
   <script src="/protocol.js"></script>
   <!-- 2. Youanna's encryption (encrypt / decrypt) -->
   <script src="/client/crypto.js"></script>
+    <!-- 2a. the CryptoJS library (youanna's crypto.js needs it) -->
+  <script src="/client/lib/crypto-js.js"></script>
   <!-- 3. My files: state first, because the others use its variables -->
   <script src="/client/state.js"></script>
   <script src="/client/storage.js"></script>
