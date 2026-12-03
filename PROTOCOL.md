@@ -62,9 +62,14 @@ GROUP | from | group name | members separated by ;
 
 ## 6. Reliable delivery rules
 
-- After the laptop forwards a MSG, the receiving phone replies with an ACK containing the same `id`.
-- No ACK within 2 seconds: the message is sent again.
-- A receiver keeps the set of `id`s it has already seen and ignores any repeated `id`.
+- The receiving phone replies with an ACK (same `id`) for every MSG, even for a repeat.
+- No loss: every MSG is saved in the database (with a `seq`) BEFORE it is forwarded.
+  WebSocket runs over TCP, which already resends lost packets on a live connection.
+  If a phone was offline, it sends SYNC with its last `seq` and gets everything it missed.
+- No repeats: each phone keeps the set of `id`s it has seen and ignores repeats.
+  The server saves with INSERT OR IGNORE, so the same `id` is never stored twice.
+- `resend.py` (resend after 2 s with no ACK) is written and tested but not connected
+  to the server, because TCP + SYNC already cover the loss cases we test.
 
 ## 7. Code for Python (Hala)
 
