@@ -3,7 +3,7 @@ from fastapi import FastAPI, WebSocket
 from fastapi.responses import FileResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from protocol import encode, decode      # Laila's formats: "json" or "custom"
-from server import storage, stats        # stats = Youanna's live statistics page
+from server import storage, stats, groups   # stats + groups = Youanna's parts
 
 # Project folder (one level above server/), so files are found from any start folder
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -13,6 +13,7 @@ PROTOCOL_JS = os.path.join(ROOT, "protocol", "protocol.js")
 app = FastAPI()
 app.include_router(stats.router)   # adds /stats (live page) and /stats.json
 storage.init_db()
+groups.init()                      # load saved groups from chat.db
 clients = {}   # name -> (websocket, format), only people online right now
 
 @app.get("/")
@@ -61,7 +62,14 @@ async def ws_endpoint(ws: WebSocket, name: str, format: str = "json"):
             if msg["type"] == "MSG":
                 stats.on_message(text)                   # count it (and its size in bytes)
                 msg["seq"] = storage.save_message(msg["id"], msg["from"], msg["to"], msg["text"])
-                await send_to(msg["to"], msg)       # encoded in the RECEIVER's format
+                for person in groups.recipients(msg["from"], msg["to"]):
+                    await send_to(person, msg)       # 1 person, or every group member except the sender
+
+            elif msg["type"] == "GROUP":
+                msg["members"] = groups.create_group(msg["from"], msg["name"], msg["members"])
+                for person in msg["members"]:
+                    if person != msg["from"]:
+                        await send_to(person, msg)   # the group appears in their contact list
 
             elif msg["type"] == "SYNC":
                 for old in storage.messages_after(name, msg["last_seq"]):
