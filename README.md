@@ -1,4 +1,26 @@
 # csen503-messaging
+# CSEN 503 – Real-Time Messaging System
+A WhatsApp-style chat: one laptop is the server, each team member's phone opens the chat page in the browser over the same Wi-Fi/hotspot.
+
+**Team:** Hala (server + database) · Laila (message formats + delivery) · Jolie (chat screen) · Youanna (groups, encryption, statistics, measurements)
+
+## How to run
+1. `python -m pip install -r requirements.txt`
+2. `python -m uvicorn server.main:app --host 0.0.0.0 --port 3000 --ws-ping-interval 5 --ws-ping-timeout 5`
+3. Find the laptop IP: `ipconfig` → IPv4 Address
+4. Phones (same Wi-Fi): open `http://LAPTOP-IP:3000`, type a name, press Join
+5. Live statistics: `http://LAPTOP-IP:3000/stats`
+
+## Folders
+- `server/` – server, database, groups, statistics
+- `client/` – the chat page the phones open
+- `protocol/` – the two message formats and delivery rules
+- `tests/` – tests and measurements
+
+
+
+
+
 - Laila: message formats and reliable delivery
 
 
@@ -71,8 +93,7 @@ python -m uvicorn server.main:app --host 0.0.0.0 --port 3000 --ws-ping-interval 
 - Five broken messages in a row are skipped, the phone stays connected, and the next normal message is delivered.
 
 
-## Chat screen (jolie)
-
+ ## Chat screen (jolie)
 
 files: everything in the `client/` folder
 
@@ -100,17 +121,54 @@ for the two message formats i use laila's `protocol.js`.
   sends the messages, and if the wifi drops it tries again every 2 seconds
 - **chat.js** - opens a chat, draws the bubbles, and the send button
 - **receive.js** - decides what to do with anything that arrives
-- **settings.js** - the json / bars switch, encrypt on/off
-  (with youanna's encrypt + decrypt), and making a group
+- **settings.js** - the json / bars switch, making a group, and the encrypt
+  switch: when you tick it, it asks for the shared password on the phone
+  and gives it to youanna's crypto.js
+
+### how the phone reaches the laptop (the layers)
+- **network:** all phones join the same hotspot and open `http://LAPTOP-IP:3000`.
+  nothing is changed on the phone. the page connects to `location.host`
+  (the address i typed), so the laptop's ip is never written in my code
+- **transport:** one websocket per phone. it runs over tcp and stays open
+  both ways, so the laptop can push messages to me without me asking
+- if the line drops, the phone reconnects by itself every 2 seconds
+- switching json / bars closes the line and opens a new one.
+  `onclose = null` first, so i don't end up with 2 connections
+
+### every message goes in the right chat
+- `to` starts with `#` -> it goes in that group's chat
+- someone else sent it -> it goes in the chat with them
+- i sent it (coming back during catch-up) -> the chat with who i sent it to
+- so each person and each group has their own separate chat log
 
 ### making sure nothing gets lost or shows twice
 - every message i get, i send back an ACK ("got it") - even if it's a copy,
   because a copy means my last ACK didn't reach the server
-- every message has its own id, so if the same one comes again it's ignored
+- every message has its own id, so if the same one comes again it's ignored.
+  my own ids are remembered when i send, so my messages never show twice either
 - if i send something while i'm offline, it waits in an outbox
   and goes as soon as i'm back
 - when i reconnect, the phone tells the server the last message number it saw
   (SYNC), and the server sends me everything i missed
+
+### sending exactly what you typed
+- the message box is a `textarea`, so a message can have several lines.
+  enter sends, shift + enter makes a new line
+- the text is sent exactly as typed. i only use `trim()` to check the box
+  isn't empty, i don't cut the spaces off the real message
+- bubbles use `white-space: pre-wrap`, so new lines show as new lines
+- the text is shown as plain text (`createTextNode`), so if someone types
+  html code it just shows as text and never runs
+
+### encryption password
+- everyone agrees on one password in person and types it on their phone
+- it's never written in the code and never sent to the laptop,
+  so the laptop can't read our messages
+
+### known limits
+- names must be unique
+- the chats are saved per browser, so a new phone gets old messages through SYNC
+- messages still in the outbox are lost if the tab is closed before reconnecting
 
 ### how i tested it
 1. ran the server on my laptop
@@ -119,3 +177,7 @@ for the two message formats i use laila's `protocol.js`.
 4. sent messages both ways - each person gets their own chat
 5. closed laila's window, sent her 2 messages, opened it again -
    both messages came by themselves
+6. sent a message with 2 lines, quotes, `{ } | \`, `\n` typed as text and
+   arabic - it came exactly the same on the other side
+7. ticked encrypt on both with the same password - the server terminal
+   showed `ENC:...`, but both chats showed the normal text
