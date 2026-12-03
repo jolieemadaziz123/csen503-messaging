@@ -70,7 +70,7 @@ function createGroup() {
   // empty the two boxes
   document.getElementById("groupName").value = "";
   document.getElementById("groupMembers").value = "";
-  // ========== 4. the encrypt switch ==========
+//========== 4. the encrypt switch ==========
 // runs when you tick or untick "Encrypt" (index.html)
 // asks for the shared password ON the phone, so the key never goes through the laptop
 function toggleEncrypt(box) {

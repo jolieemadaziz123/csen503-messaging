@@ -1,4 +1,4 @@
-# csen503-messaging
+
 # CSEN 503 – Real-Time Messaging System
 A WhatsApp-style chat: one laptop is the server, each team member's phone opens the chat page in the browser over the same Wi-Fi/hotspot.
 
