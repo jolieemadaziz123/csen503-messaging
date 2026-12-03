@@ -14,8 +14,7 @@ body { margin: 0; font-family: sans-serif; background: #eef2f5; }
 
 /* boxes + buttons big enough to tap */
 input, textarea, select, button { font-size: 16px; padding: 10px; border-radius: 10px; border: 1px solid #c5d0d8; }
-input, select, button { font-size: 16px; padding: 10px; border-radius: 10px; border: 1px solid #c5d0d8; }
-button { background: #12506b; color: white; border: none; }
+ button { background: #12506b; color: white; border: none; }
 
 /* blue top bar */
 header { display: flex; align-items: center; gap: 10px; padding: 14px; background: #12506b; color: white; }
@@ -37,8 +36,7 @@ header { display: flex; align-items: center; gap: 10px; padding: 14px; backgroun
 /* chat screen: bubbles area scrolls */
 .bubble { max-width: 78%; padding: 8px 12px; border-radius: 14px; white-space: pre-wrap; }
 #messages { flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 6px; background: #eef2f5; }
-.bubble { max-width: 78%; padding: 8px 12px; border-radius: 14px; }
-/* mine on the right (blue), theirs on the left (white) */
+ /* mine on the right (blue), theirs on the left (white) */
 .mine { align-self: flex-end; background: #12506b; color: white; }
 .theirs { align-self: flex-start; background: white; border: 1px solid #dde4e9; }
 /* name above bubbles in groups */
@@ -46,4 +44,4 @@ header { display: flex; align-items: center; gap: 10px; padding: 14px; backgroun
 footer textarea { flex: 1; resize: none; font-family: inherit; }
 /* bottom bar: text box stretches, button stays small */
 footer { display: flex; gap: 8px; padding: 10px; }
-footer input { flex: 1; }
+ 
