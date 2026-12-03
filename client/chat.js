@@ -64,9 +64,10 @@ function drawMessages() {
 function sendMessage() {
   // read what i typed (trim = remove spaces at the ends)
   const box = document.getElementById("textBox");
-  const text = box.value.trim();
-  // nothing typed, or no chat open? stop, don't send
-  if (text === "" || currentChat === null) return;
+    const text = box.value;
+  // nothing typed (only spaces / empty lines), or no chat open? stop, don't send
+  // i check with trim() but send the text exactly as typed (spaces and new lines kept)
+  if (text.trim() === "" || currentChat === null) return;
 
   // build the message with laila's makeMsg:
   //   { type: "MSG", id: (new random id), from: me, to: currentChat, seq: 0, text }
