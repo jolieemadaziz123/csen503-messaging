@@ -3,7 +3,7 @@ from fastapi import FastAPI, WebSocket
 from fastapi.responses import FileResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from protocol import encode, decode      # Laila's formats: "json" or "custom"
-from server import storage
+from server import storage, stats        # stats = Youanna's live statistics page
 
 # Project folder (one level above server/), so files are found from any start folder
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -11,6 +11,7 @@ CLIENT_DIR = os.path.join(ROOT, "client")
 PROTOCOL_JS = os.path.join(ROOT, "protocol", "protocol.js")
 
 app = FastAPI()
+app.include_router(stats.router)   # adds /stats (live page) and /stats.json
 storage.init_db()
 clients = {}   # name -> (websocket, format), only people online right now
 
@@ -50,12 +51,15 @@ async def broadcast_users():
 async def ws_endpoint(ws: WebSocket, name: str, format: str = "json"):
     await ws.accept()
     clients[name] = (ws, format)
+    stats.on_connect(name)                # count her as online
     await broadcast_users()
     try:
         while True:
-            msg = decode(await ws.receive_text(), format)   # decode in the SENDER's format
+            text = await ws.receive_text()               # the raw text exactly as it arrived
+            msg = decode(text, format)                   # decode in the SENDER's format
 
             if msg["type"] == "MSG":
+                stats.on_message(text)                   # count it (and its size in bytes)
                 msg["seq"] = storage.save_message(msg["id"], msg["from"], msg["to"], msg["text"])
                 await send_to(msg["to"], msg)       # encoded in the RECEIVER's format
 
@@ -70,4 +74,5 @@ async def ws_endpoint(ws: WebSocket, name: str, format: str = "json"):
         entry = clients.get(name)
         if entry and entry[0] is ws:         # only remove HER connection
             clients.pop(name, None)
+            stats.on_disconnect(name)        # only when HER connection really left
         await broadcast_users()
