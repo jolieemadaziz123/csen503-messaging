@@ -20,11 +20,15 @@ def save_message(msg_id, sender, receiver, text):
                   (msg_id, sender, receiver, text))
         return c.execute("SELECT seq FROM messages WHERE id=?", (msg_id,)).fetchone()[0]
 
-def messages_after(name, last_seq):
-    """Everything sent to or by `name` after last_seq (used for SYNC)."""
+def messages_after(name, last_seq, my_groups=()):
+    """Everything after last_seq that `name` should see (used for SYNC):
+    sent by her, sent to her, or sent to one of her groups (my_groups)."""
+    group_part = ""
+    if my_groups:
+        group_part = " OR receiver IN (" + ",".join("?" * len(my_groups)) + ")"   # one ? per group
     with _conn() as c:
         rows = c.execute("""SELECT id, sender, receiver, seq, text FROM messages
-                            WHERE seq > ? AND (receiver = ? OR sender = ?)
-                            ORDER BY seq""", (last_seq, name, name)).fetchall()
+                            WHERE seq > ? AND (receiver = ? OR sender = ?""" + group_part + """)
+                            ORDER BY seq""", (last_seq, name, name, *my_groups)).fetchall()
     return [{"type": "MSG", "id": r[0], "from": r[1], "to": r[2], "seq": r[3], "text": r[4]}
             for r in rows]

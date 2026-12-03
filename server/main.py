@@ -72,8 +72,12 @@ async def ws_endpoint(ws: WebSocket, name: str, format: str = "json"):
                         await send_to(person, msg)   # the group appears in their contact list
 
             elif msg["type"] == "SYNC":
-                for old in storage.messages_after(name, msg["last_seq"]):
-                    await send_to(name, old)        # catch-up in her format
+                my_groups = groups.groups_of(name)
+                for group in my_groups:             # groups she was added to while offline
+                    await send_to(name, {"type": "GROUP", "from": name, "name": group,
+                                         "members": groups.get_members(group)})
+                for old in storage.messages_after(name, msg["last_seq"], my_groups):
+                    await send_to(name, old)        # catch-up in her format (groups included)
 
             # ACK needs no server action for now
     except Exception as e:
