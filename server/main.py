@@ -57,34 +57,39 @@ async def ws_endpoint(ws: WebSocket, name: str, format: str = "json"):
     try:
         while True:
             text = await ws.receive_text()               # the raw text exactly as it arrived
-            msg = decode(text, format)                   # decode in the SENDER's format
+            try:
+                msg = decode(text, format)                   # decode in the SENDER's format
 
-            if msg["type"] == "MSG":
-                stats.on_message(text)                   # count it (and its size in bytes)
-                msg["seq"] = storage.save_message(msg["id"], msg["from"], msg["to"], msg["text"])
-                # Server log: shows exactly what the laptop sees. With encryption on,
-                # the text here is scrambled (ENC:...) - proof the server can't read it.
-                print(f"[MSG #{msg['seq']}] {msg['from']} -> {msg['to']}: {msg['text']}", flush=True)
-                for person in groups.recipients(msg["from"], msg["to"]):
-                    await send_to(person, msg)       # 1 person, or every group member except the sender
+                if msg["type"] == "MSG":
+                    stats.on_message(text)                   # count it (and its size in bytes)
+                    msg["seq"] = storage.save_message(msg["id"], msg["from"], msg["to"], msg["text"])
+                    # Server log: shows exactly what the laptop sees. With encryption on,
+                    # the text here is scrambled (ENC:...) - proof the server can't read it.
+                    print(f"[MSG #{msg['seq']}] {msg['from']} -> {msg['to']}: {msg['text']}", flush=True)
+                    for person in groups.recipients(msg["from"], msg["to"]):
+                        await send_to(person, msg)       # 1 person, or every group member except the sender
 
-            elif msg["type"] == "GROUP":
-                msg["members"] = groups.create_group(msg["from"], msg["name"], msg["members"])
-                for person in msg["members"]:
-                    if person != msg["from"]:
-                        await send_to(person, msg)   # the group appears in their contact list
+                elif msg["type"] == "GROUP":
+                    msg["members"] = groups.create_group(msg["from"], msg["name"], msg["members"])
+                    for person in msg["members"]:
+                        if person != msg["from"]:
+                            await send_to(person, msg)   # the group appears in their contact list
 
-            elif msg["type"] == "SYNC":
-                my_groups = groups.groups_of(name)
-                for group in my_groups:             # groups she was added to while offline
-                    await send_to(name, {"type": "GROUP", "from": name, "name": group,
-                                         "members": groups.get_members(group)})
-                for old in storage.messages_after(name, msg["last_seq"], my_groups):
-                    await send_to(name, old)        # catch-up in her format (groups included)
+                elif msg["type"] == "SYNC":
+                    my_groups = groups.groups_of(name)
+                    for group in my_groups:             # groups she was added to while offline
+                        await send_to(name, {"type": "GROUP", "from": name, "name": group,
+                                             "members": groups.get_members(group)})
+                    for old in storage.messages_after(name, msg["last_seq"], my_groups):
+                        await send_to(name, old)        # catch-up in her format (groups included)
 
-            # ACK needs no server action for now
+                # ACK needs no server action for now
+            except Exception as e:
+                # One broken message (bad format, missing field, bad group name)
+                # is skipped - the phone stays connected and can keep chatting.
+                print(f"[SKIPPED] bad message from {name}: {e!r} | {text[:80]!r}", flush=True)
     except Exception as e:
-        print(f"{name} disconnected: {e}")   # phone left or sent junk: don't crash
+        print(f"{name} disconnected: {e}")   # phone left (closed, airplane mode): clean up below
     finally:
         entry = clients.get(name)
         if entry and entry[0] is ws:         # only remove HER connection
