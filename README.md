@@ -17,23 +17,53 @@ A WhatsApp-style chat: one laptop is the server, each team member's phone opens 
 - `protocol/` – the two message formats and delivery rules
 - `tests/` – tests and measurements
 
-
 ## Message formats and reliable delivery (Laila)
+Files: protocol/ (Python), protocol/protocol.js (the same formats for the phone), PROTOCOL.md (the full rules)
 
-- All messages are Python dictionaries with the same field names (see PROTOCOL.md).
-- Format 1 (JSON): written with Python's built-in json module. Easy to read, but longer, because every field name is repeated in each message.
-- Format 2 (our own): the values are written in a fixed order, separated by bars, for example MSG|a1b2|Jolie|Laila|0|hi. The text is always last, so the reader cuts only the first 5 bars and a bar inside the text is safe. Lists use semicolons.
-- No message loss: every message is saved on the laptop before it is forwarded, and a phone that was offline sends SYNC with its last seq to get what it missed. TCP resends lost packets on a live connection. (resend.py is written and tested but not connected.)
-- No duplication: every message has a unique id. The receiver keeps a set of ids it has already seen and ignores repeats. It still sends an ACK for a repeat, because the sender only resent it when our first ACK was lost.
+### The two protocols
+- Both are application-layer protocols that run over the same WebSocket (which runs over TCP). A phone picks one when it connects: `ws://LAPTOP-IP:3000/ws?name=NAME&format=json` or `format=custom`. The server decodes each message in the sender's format and encodes it in the receiver's format, so a JSON phone and a bars phone can chat.
+- A message is a dictionary with the same field names in both formats. There are 5 message types:
+  - MSG: a chat message. Fields: id (unique code made by the sender), from, to, seq (number given by the server when it saves the message; the sender puts 0), text. If `to` starts with `#`, it is a group message.
+  - ACK: "got it". Fields: id (of the message being confirmed), from.
+  - SYNC: sent right after connecting. Fields: from, last_seq (the last message number the phone saw). The server answers with everything newer.
+  - USERS: the server tells everyone who is online. Field: users.
+  - GROUP: create a group. Fields: from, name (starts with `#`), members.
+- Format 1 (JSON): `{"type":"MSG","id":"a1b2","from":"Jolie","to":"Laila","seq":0,"text":"hi"}`. Every field is written with its name. Python's json module and JavaScript's JSON do the encoding.
+- Format 2 (our own, bars): `MSG|a1b2|Jolie|Laila|0|hi`. Only the values are sent, in a fixed order, separated by `|`. Lists use `;`. We wrote the encoder and decoder ourselves, in both Python and JavaScript.
+- Rule for bars: the text is always last, so the reader cuts only the first 5 bars and a `|` typed inside a message is safe. (JavaScript's `split("|", 5)` throws away the rest, so protocol.js cuts by hand.)
 
-### Measurement: Format 1 vs Format 2 (1,000 messages, 5 runs averaged)
-- Size: Format 2 averages 104.9 bytes per message and Format 1 averages 192.9 bytes, so Format 2 is 46% smaller.
+### How the two differ
+- Size: Format 2 is 46% smaller, because JSON repeats every field name in every message.
+- Speed: Format 2 encodes about 6 times and decodes about 4 times faster, because it does less work.
+- Readability: JSON shows which value is which and is easier to debug; bars need the field order from PROTOCOL.md.
+- Adding a field: easy in JSON, but in bars every sender and reader must change together.
+- Arabic text: Python's JSON writes each Arabic letter as a 6-byte escape, so one Arabic message takes 260 bytes in JSON and 88 in bars.
+
+### Reliable delivery
+- No loss: every message is saved on the laptop before it is forwarded, and a phone that was offline sends SYNC to get what it missed. TCP resends lost packets on a live connection. (resend.py, a 2-second resend after no ACK, is written and tested but not connected, because ResendTracker remembers messages by id only, so group copies for different members would replace each other.)
+- No duplication: every message has a unique id. A receiver keeps the set of ids it has seen and ignores repeats. It still sends an ACK for a repeat, because the sender only resent it if our first ACK was lost. The database also saves with INSERT OR IGNORE.
+
+### Measurement: Format 1 vs Format 2
+- Setup: Python 3, one laptop, 1,000 messages in 4 text lengths (including Arabic), timings averaged over 5 runs.
+- Size: Format 2 averages 104.9 bytes per message and Format 1 averages 192.9 bytes.
 - Encoding 1,000 messages: 0.34 ms (Format 2) and 2.17 ms (Format 1).
 - Decoding 1,000 messages: 0.64 ms (Format 2) and 2.35 ms (Format 1).
-- One Arabic message: JSON takes 260 bytes and bars take 88, because Python's JSON writes every Arabic letter as a 6-byte escape.
-- Conclusion: Format 2 is smaller and faster. Format 1 is easier to read and debug and needs no custom code.
-- Limit: on a local Wi-Fi the time differences are tiny, so the size difference is the more meaningful result.
+- One Arabic message: 88 bytes (Format 2) and 260 bytes (Format 1).
+- Conclusion: Format 2 is smaller and faster; Format 1 is easier to read and debug.
+- Limit: on a local Wi-Fi the time differences are tiny, so the size difference matters more.
 - Full table: protocol/docs/results.md
+
+### Known limits
+- Names must not contain `|` or `;`, because they would break the bars format.
+- The set of seen ids grows while a phone stays open.
+- The phones' JSON does not escape Arabic, so the size difference above only applies to messages the laptop encodes.
+
+### How I tested it
+- test_protocol.py: 7 messages in both formats, including a `|` inside the text, are encoded and decoded back to the same message.
+- test_protocol_js.py: Python writes the messages and JavaScript reads them (and the other way round), so the phone and the laptop understand each other.
+- test_dedup.py and test_resend.py: a repeated id is ignored; the resend tracker stops after an ACK, after 5 tries, or when the phone is gone.
+- measure_formats.py: the measurement above.
+
 
 
 ## Server core and database (Hala)
