@@ -36,14 +36,21 @@
 
   // In the browser CryptoJS is a global (from lib/crypto-js.js);
   // in Node (our tests) we load it with require.
-  const CryptoJS = global.CryptoJS || require("./lib/crypto-js.js");
+  // The browser has no "require", so we only call it when it exists -
+  // otherwise this line would crash the whole page.
+  const CryptoJS =
+    global.CryptoJS ||
+    (typeof require === "function" ? require("./lib/crypto-js.js") : null);
 
   // The shared secret. Every phone uses the same one (that is what
   // "symmetric" means). The server never receives it.
-  // Limitation (say this if asked): the key is written in the code, so
-  // anyone who downloads the page has it. A real app would exchange keys
-  // (e.g. Diffie-Hellman) - out of scope for this project.
-  const SECRET_KEY = "CSEN503-team-secret-change-me";
+  // The key comes from the password the user types when she ticks
+  // "Encrypt" (see setKey below). The value here is only a fallback.
+  // Limitation (say this if asked): the friends must agree on the password
+  // outside the app (e.g. say it out loud). A real app would exchange keys
+  // automatically (e.g. Diffie-Hellman) - out of scope for this project.
+  // `let` (not const) because setKey() replaces it.
+  let SECRET_KEY = "CSEN503-team-secret-change-me";
 
   // Every encrypted text starts with this mark, so a receiving phone
   // knows whether to decrypt. That way phones with encryption ON and
@@ -90,12 +97,25 @@
     return enabled;
   }
 
-  const ChatCrypto = { encrypt, decrypt, isEncrypted, setEnabled, isEnabled, PREFIX };
+  /** Use the password the user typed as the shared key.
+   *  Both phones must type the SAME password, or they cannot read each
+   *  other (they will see "[could not decrypt]").
+   *  An empty password is ignored, so the old key stays. */
+  function setKey(key) {
+    if (typeof key === "string" && key.trim() !== "") {
+      SECRET_KEY = key.trim();
+      return true;
+    }
+    return false;
+  }
+
+  const ChatCrypto = { encrypt, decrypt, isEncrypted, setEnabled, isEnabled, setKey, PREFIX };
 
   // Browser: make it available to app.js as ChatCrypto (and short names).
   global.ChatCrypto = ChatCrypto;
   global.encrypt = encrypt;
   global.decrypt = decrypt;
+  global.setKey = setKey; // Jolie's settings.js calls setKey(password)
 
   // Node (tests): allow require("../client/crypto.js")
   if (typeof module !== "undefined" && module.exports) module.exports = ChatCrypto;
