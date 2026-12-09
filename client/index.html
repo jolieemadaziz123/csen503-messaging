@@ -90,10 +90,10 @@
   <!-- ===== Load the JavaScript files. ORDER MATTERS. ===== -->
   <!-- 1. Laila's message formats (all my files use Protocol) -->
   <script src="/protocol.js"></script>
-  <!-- 2. Youanna's encryption (encrypt / decrypt) -->
-  <script src="/client/crypto.js"></script>
-    <!-- 2a. the CryptoJS library (youanna's crypto.js needs it) -->
+   <!-- 2. the CryptoJS library (youanna's crypto.js needs it, so it loads first) -->
   <script src="/client/lib/crypto-js.js"></script>
+  <!-- 3. Youanna's encryption (encrypt / decrypt) -->
+  <script src="/client/crypto.js"></script>
   <!-- 3. My files: state first, because the others use its variables -->
   <script src="/client/state.js"></script>
   <script src="/client/storage.js"></script>
