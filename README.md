@@ -34,7 +34,7 @@ Files: protocol/ (Python), protocol/protocol.js (the same formats for the phone)
 
 ### How the two differ
 - Size: Format 2 is 46% smaller, because JSON repeats every field name in every message.
-- Speed: Format 2 encodes about 6 times and decodes about 4 times faster, because it does less work.
+- Speed: Format 2 encodes about 5 times and decodes about 2 times faster, because it does less work.
 - Readability: JSON shows which value is which and is easier to debug; bars need the field order from PROTOCOL.md.
 - Adding a field: easy in JSON, but in bars every sender and reader must change together.
 - Arabic text: Python's JSON writes each Arabic letter as a 6-byte escape, so one Arabic message takes 260 bytes in JSON and 88 in bars.
@@ -46,8 +46,8 @@ Files: protocol/ (Python), protocol/protocol.js (the same formats for the phone)
 ### Measurement: Format 1 vs Format 2
 - Setup: Python 3, one laptop, 1,000 messages in 4 text lengths (including Arabic), timings averaged over 5 runs.
 - Size: Format 2 averages 104.9 bytes per message and Format 1 averages 192.9 bytes.
-- Encoding 1,000 messages: 0.34 ms (Format 2) and 2.17 ms (Format 1).
-- Decoding 1,000 messages: 0.64 ms (Format 2) and 2.35 ms (Format 1).
+- Encoding 1,000 messages: 0.53 ms (Format 2) and 2.64 ms (Format 1).
+- Decoding 1,000 messages: 1.05 ms (Format 2) and 2.40 ms (Format 1).
 - One Arabic message: 88 bytes (Format 2) and 260 bytes (Format 1).
 - Conclusion: Format 2 is smaller and faster; Format 1 is easier to read and debug.
 - Limit: on a local Wi-Fi the time differences are tiny, so the size difference matters more.

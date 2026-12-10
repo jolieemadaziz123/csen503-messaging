@@ -1,0 +1,15 @@
+{
+  "server": "127.0.0.1:3000",
+  "format": "json",
+  "messages_sent": 100,
+  "messages_lost": 0,
+  "one_way": {
+    "count": 100,
+    "average_ms": 4.25,
+    "median_ms": 4.0,
+    "min_ms": 3.22,
+    "max_ms": 11.41,
+    "p95_ms": 5.34
+  },
+  "round_trip": "n/a (server does not forward ACKs)"
+}
