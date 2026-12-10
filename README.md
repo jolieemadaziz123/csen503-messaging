@@ -256,21 +256,30 @@ Decisions
 - On the phones: two phones ticked Encrypt with the same password. The server window showed `ENC:...`, both chats showed normal text.
 
 ### Measurement: latency
-- `tests/latency_test.py --host LAPTOP-IP`: two test clients in one script share one clock. A sends 100 messages to B, one at a time. One-way = A -> laptop -> B. Round trip = until B's ACK is back at A.
-- Results: *(to fill in)*
+- Laptop only (`tests/latency_test.py`, 100 messages): two test clients in one script on the laptop share one clock. A sends to B one at a time; the time is A -> server -> B. This shows the server's own time, with no Wi-Fi.
+- Real network (`/benchmark` opened on an iPhone, 100 messages): the laptop was connected to the iPhone's hotspot. The page opens two test clients and times each message phone -> laptop -> phone, so the message crosses the Wi-Fi twice.
 
-| | average | median | max |
+| 100 messages, 0 lost in both | average (ms) | median (ms) | min / max (ms) |
 |---|---|---|---|
-| one-way (ms) | | | |
-| round trip (ms) | | | |
+| laptop only | 8.93 | 8.19 | 6.02 / 48.67 |
+| phone over Wi-Fi | 18 | 16 | 11 / 88 |
+
+- Most of the laptop-only time is the server saving each message in SQLite before forwarding it (save first, then forward, so nothing is lost).
+- The Wi-Fi adds about 8 ms. Rare slow messages (max 88 ms) are normal Wi-Fi delays.
+- Round trip (until the ACK is back at the sender) is not measured: the server uses ACKs itself and does not forward them to the sender.
 
 ### Measurement: encrypted vs not encrypted
-- `http://LAPTOP-IP:3000/benchmark` opened on a phone: the same 100 messages are sent plain, then encrypted. The time includes encrypting and decrypting on the phone.
-- Results: *(to fill in)*
+- `/benchmark` on the iPhone: the same 100 messages are sent plain, then encrypted. The time includes encrypting on the sender and decrypting on the receiver.
 
-| | plain | encrypted |
+| 100 messages | plain | encrypted |
 |---|---|---|
-| average latency (ms) | | |
-| average message size (bytes) | | |
+| average latency (ms) | 18 | 17.75 |
+| median (ms) | 16 | 16 |
+| min / max (ms) | 11 / 88 | 12 / 49 |
+| average message size (bytes) | 153 | 220 |
+| lost | 0 | 0 |
 
-- Live `/stats` during our 4-phone test: peak online ___, messages per second ___, bytes per second ___
+- Encrypt + decrypt alone costs 0.056 ms per message on the iPhone.
+- Conclusion: encryption adds almost no time, because 0.056 ms is tiny next to the ~16 ms the network takes. The small difference between the two averages is normal variation.
+- The real cost is size: +67 bytes (+44%), from the salt, the "Salted__" label and base64.
+- Safari rounds its timer to 1 ms, so the phone times are whole numbers.
