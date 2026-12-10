@@ -205,3 +205,72 @@ for the two message formats i use laila's `protocol.js`.
    arabic - it came exactly the same on the other side
 7. ticked encrypt on both with the same password - the server terminal
    showed `ENC:...`, but both chats showed the normal text
+
+
+   
+
+## Groups, encryption, statistics and measurements (Youanna)
+
+Files: `server/groups.py`, `server/stats.py`, `client/crypto.js` (+ the library `client/lib/crypto-js.js`), `tests/`
+
+### Extra feature 1: group chat
+- A phone sends GROUP with a name starting with `#` and a list of members. After that, a MSG whose `to` starts with `#` reaches every member.
+- Groups are kept in a dictionary in memory (`"#team" -> {members}`) for fast lookups, and saved in SQLite (my own table `group_members` in `chat.db`), so they survive a server restart.
+- `recipients(from, to)`: a private message goes to 1 person; a group message goes to every member except the sender (her own screen already shows it).
+- The group exists only on the server as a list. The server sends a separate copy to each member over that member's own WebSocket. We do not use network broadcast or multicast.
+- `groups_of()` and `is_for()` help catch-up (SYNC): a member who was offline still gets the group and the group messages she missed.
+
+Decisions
+- The creator is added automatically. Sending GROUP again only adds new people, so there are no duplicates (a set in memory, a PRIMARY KEY in the table).
+- Someone who is not a member cannot write into the group: `recipients()` returns an empty list.
+- Group names cannot contain `|` or `;`, because those are the separators in Format 2.
+- A lock (`threading.Lock`) stops two phones from changing the groups at the same moment.
+
+### Extra feature 2: end-to-end encryption
+- The text is encrypted on the sending phone and decrypted on the receiving phone. The laptop only sees `ENC:U2FsdGVkX1...`, which is printed in the server window.
+- Method: AES from the CryptoJS library. AES is symmetric: the same key locks and unlocks. The key is the password both phones type when they tick Encrypt (`setKey(password)`). It is never written in the code and never sent to the laptop.
+- Only `text` is encrypted. `id`, `from`, `to` and `seq` stay readable, because the server needs them to deliver, save and run catch-up.
+
+Decisions
+- CryptoJS instead of the browser's built-in `crypto.subtle`: browsers only allow that on https or localhost, and our phones use plain http.
+- The library is saved in the repo, so it works without internet.
+- Encrypted text starts with `ENC:`. A phone only decrypts text with this mark, so a phone with encryption on and one with it off can still talk.
+- A random salt is added each time, so the same message never looks the same twice (`U2FsdGVkX1` is "Salted__" in base64). The salt is not secret; only the password is.
+- The result is base64, which never contains `|` or `;`, so it is safe in Format 2.
+- A wrong password shows `[could not decrypt]` instead of crashing.
+
+### Statistics page (`/stats`)
+- The server calls `stats.on_connect`, `on_disconnect` and `on_message` (with the raw text, so the byte count is the real size on the network in either format).
+- The page shows: online now (and who), total messages, total bytes, messages per second, bytes per second, peak online, uptime.
+- The page reads `/stats.json` every second, so it updates live without a refresh.
+- "Per second" uses only the last 10 seconds (a sliding window): old entries are dropped, so it shows the current speed and memory stays small.
+
+### Known limits
+- The friends must agree on the password outside the app (say it out loud). A real app would exchange keys automatically, for example with Diffie-Hellman.
+- The laptop can still see who talks to whom (`from`, `to`), only not what they say.
+- Group members can be added but not removed.
+
+### How I tested it
+- `tests/test_groups_stats.py`: 14 automatic checks (run `python tests/test_groups_stats.py`): group message reaches everyone except the sender, a private message reaches one person, an outsider is blocked, no duplicate members, bad names rejected, groups survive a restart, catch-up filter, online count, byte count with Arabic, the rate forgets old messages, a double disconnect does not crash.
+- `tests/crypto_test.html` (open in Chrome): encrypt then decrypt gives the same text (also Arabic and `|`), the same word encrypts differently each time, the result has no `|` or `;`, plain text passes through, damaged text does not crash, and with the switch off nothing is encrypted.
+- On the phones: two phones ticked Encrypt with the same password. The server window showed `ENC:...`, both chats showed normal text.
+
+### Measurement: latency
+- `tests/latency_test.py --host LAPTOP-IP`: two test clients in one script share one clock. A sends 100 messages to B, one at a time. One-way = A -> laptop -> B. Round trip = until B's ACK is back at A.
+- Results: *(to fill in)*
+
+| | average | median | max |
+|---|---|---|---|
+| one-way (ms) | | | |
+| round trip (ms) | | | |
+
+### Measurement: encrypted vs not encrypted
+- `http://LAPTOP-IP:3000/benchmark` opened on a phone: the same 100 messages are sent plain, then encrypted. The time includes encrypting and decrypting on the phone.
+- Results: *(to fill in)*
+
+| | plain | encrypted |
+|---|---|---|
+| average latency (ms) | | |
+| average message size (bytes) | | |
+
+- Live `/stats` during our 4-phone test: peak online ___, messages per second ___, bytes per second ___
