@@ -44,13 +44,14 @@
 
   // The shared secret. Every phone uses the same one (that is what
   // "symmetric" means). The server never receives it.
-  // The key comes from the password the user types when she ticks
-  // "Encrypt" (see setKey below). The value here is only a fallback.
+  // The key is the password the user types when she ticks "Encrypt"
+  // (see setKey below). It is NOT written in the code: it starts as null,
+  // and without a password nothing can be encrypted.
   // Limitation (say this if asked): the friends must agree on the password
   // outside the app (e.g. say it out loud). A real app would exchange keys
   // automatically (e.g. Diffie-Hellman) - out of scope for this project.
   // `let` (not const) because setKey() replaces it.
-  let SECRET_KEY = "CSEN503-team-secret-change-me";
+  let SECRET_KEY = null;
 
   // Every encrypted text starts with this mark, so a receiving phone
   // knows whether to decrypt. That way phones with encryption ON and
@@ -64,6 +65,7 @@
   /** Turn plain text into scrambled text (or leave it if encryption is off). */
   function encrypt(text) {
     if (!enabled || typeof text !== "string") return text;
+    if (SECRET_KEY === null) return text; // no password typed yet -> cannot encrypt
     // AES.encrypt with a passphrase adds a random "salt", so the SAME
     // word encrypted twice gives DIFFERENT results - nobody can spot
     // repeated messages by looking at the server.
@@ -74,6 +76,7 @@
   /** Turn scrambled text back into plain text. Plain text is returned as-is. */
   function decrypt(text) {
     if (!isEncrypted(text)) return text;
+    if (SECRET_KEY === null) return "[could not decrypt]"; // no password typed
     try {
       const bytes = CryptoJS.AES.decrypt(text.slice(PREFIX.length), SECRET_KEY);
       const plain = bytes.toString(CryptoJS.enc.Utf8); // supports Arabic, emoji...

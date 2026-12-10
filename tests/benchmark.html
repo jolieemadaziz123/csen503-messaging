@@ -39,6 +39,7 @@ Messages per run: <input id="count" type="number" value="100" style="width:70px"
 <pre id="json" style="font-size:11px;white-space:pre-wrap"></pre>
 
 <script>
+ChatCrypto.setKey("benchmark-password"); // the key is never in crypto.js, so the benchmark sets one
 "use strict";
 const SAMPLE = "Hello team! This is a normal-length chat message for testing.";
 const log = (t) => (document.getElementById("log").textContent = t);

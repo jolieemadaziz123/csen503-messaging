@@ -18,6 +18,7 @@ function check(name, ok, extra = "") {
   out.innerHTML += (ok ? "PASS " : "<b style='color:red'>FAIL</b> ") + name + " " + extra + "<br>";
 }
 
+ChatCrypto.setKey("test-password");   // the key is never in crypto.js, so the test sets one
 ChatCrypto.setEnabled(true);
 const word = "hello";
 const scrambled = ChatCrypto.encrypt(word);
