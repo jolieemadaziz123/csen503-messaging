@@ -1,0 +1,15 @@
+{
+  "server": "127.0.0.1:3000",
+  "format": "custom",
+  "messages_sent": 100,
+  "messages_lost": 0,
+  "one_way": {
+    "count": 100,
+    "average_ms": 3.93,
+    "median_ms": 3.88,
+    "min_ms": 2.97,
+    "max_ms": 10.21,
+    "p95_ms": 4.38
+  },
+  "round_trip": "n/a (server does not forward ACKs)"
+}
